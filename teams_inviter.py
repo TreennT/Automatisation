@@ -101,7 +101,7 @@ def _parse_time_range(cell_value: object) -> Optional[Tuple[time, time, str]]:
         return None
 
     # Attempt to extract start/end using common separators
-    parts = re.split(r"\s*(?:-|–|to|au|à)\s*", text, maxsplit=1, flags=re.IGNORECASE)
+    parts = re.split(r"\s*(?:-|–|to|until)\s*", text, maxsplit=1, flags=re.IGNORECASE)
     notes = ""
     try:
         if len(parts) == 2:
@@ -175,9 +175,9 @@ def load_schedule(
             meeting_end = datetime.combine(header_dt.date(), end_time, tzinfo=timezone)
             description_parts = []
             if notes:
-                description_parts.append(f"Détails créneau: {notes}")
+                description_parts.append(f"Slot details: {notes}")
             if estimated_notes:
-                description_parts.append(f"Temps estimé: {estimated_notes}")
+                description_parts.append(f"Estimated slot info: {estimated_notes}")
             description = "\n".join(description_parts)
             meetings.append(
                 MeetingSlot(
@@ -250,53 +250,53 @@ def create_event(session: requests.Session, meeting: MeetingSlot, timezone: str,
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("excel", help="Chemin vers le fichier Excel contenant le planning")
-    parser.add_argument("--prefix", default="", help="Préfixe ajouté au sujet de la réunion")
+    parser.add_argument("excel", help="Path to the Excel file containing the schedule")
+    parser.add_argument("--prefix", default="", help="Prefix added to every meeting subject")
     parser.add_argument(
         "--prefix-separator",
         default=" ",
-        help="Séparateur entre le préfixe et le sujet (ignoré si pas de préfixe)",
+        help="Separator between prefix and subject (ignored when no prefix is provided)",
     )
     parser.add_argument(
         "--timezone",
         default="Europe/Paris",
-        help="Fuseau horaire IANA utilisé pour les réunions (ex: Europe/Paris)",
+        help="IANA timezone used for the meetings (e.g. Europe/Paris)",
     )
-    parser.add_argument("--client-id", required=True, help="Identifiant (client ID) de l'application Azure AD")
+    parser.add_argument("--client-id", required=True, help="Azure AD application (client) ID")
     parser.add_argument(
         "--tenant-id",
         default="common",
-        help="Identifiant du tenant Azure AD (ou 'common' pour multi-tenant)",
+        help="Azure AD tenant ID (or 'common' for multi-tenant apps)",
     )
     parser.add_argument(
         "--scope",
         default=DEFAULT_SCOPE,
-        help="Portée Microsoft Graph utilisée pour la connexion (défaut: Calendars.ReadWrite)",
+        help="Microsoft Graph scope used for authentication (default: Calendars.ReadWrite)",
     )
     parser.add_argument(
         "--topic-column",
         default="Topic",
-        help="Nom de la colonne contenant le sujet de la réunion",
+        help="Name of the column containing the meeting topic",
     )
     parser.add_argument(
         "--participant-column",
         default="Participants",
-        help="Nom de la colonne contenant la liste des participants",
+        help="Name of the column containing the attendee list",
     )
     parser.add_argument(
         "--estimated-time-column",
         default="Estimated time",
-        help="Nom de la colonne contenant le temps estimé (optionnel)",
+        help="Name of the column containing the estimated duration/notes (optional)",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Affiche les événements qui seraient créés sans appeler Microsoft Graph",
+        help="Print the payloads that would be sent without calling Microsoft Graph",
     )
     parser.add_argument(
         "--verbose",
         action="store_true",
-        help="Active les logs détaillés",
+        help="Enable verbose logging",
     )
 
     args = parser.parse_args(argv)
@@ -315,13 +315,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     )
 
     if not meetings:
-        LOGGER.warning("Aucune réunion à planifier.")
+        LOGGER.warning("No meetings detected in the provided spreadsheet.")
         return 0
 
-    LOGGER.info("%d réunion(s) détectée(s).", len(meetings))
+    LOGGER.info("Detected %d meeting(s).", len(meetings))
 
     if args.dry_run:
-        LOGGER.info("Mode simulation activé : aucun événement ne sera créé.")
+        LOGGER.info("Dry-run mode enabled: no events will be created.")
         for meeting in meetings:
             create_event(
                 session=requests.Session(),
@@ -341,9 +341,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for meeting in meetings:
         join_url = create_event(session, meeting, args.timezone, dry_run=False)
         if join_url:
-            LOGGER.info("Réunion '%s' créée. Lien Teams: %s", meeting.subject, join_url)
+            LOGGER.info("Created meeting '%s'. Teams link: %s", meeting.subject, join_url)
         else:
-            LOGGER.info("Réunion '%s' créée.", meeting.subject)
+            LOGGER.info("Created meeting '%s'.", meeting.subject)
 
     return 0
 
